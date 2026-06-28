@@ -1,0 +1,38 @@
+# ── IMPORTANT: torch and torchaudio are NOT listed here ──────────────
+# They come pre-installed in the Docker base image:
+#   pytorch/pytorch:2.2.2-cuda11.8-cudnn8-runtime
+# If we listed them here with the CPU index URL, pip would overwrite
+# the CUDA build with a CPU-only build — that would break GPU support.
+# So torch/torchaudio are intentionally removed from this file.
+
+# ── NumPy — MUST be pinned below 2.0 ─────────────────────────────────
+numpy<2
+
+# ── Core Google Cloud ─────────────────────────────────────────────────
+google-cloud-speech>=2.27.0
+google-cloud-storage>=2.16.0
+google-cloud-aiplatform>=1.44.0
+
+# ── Audio processing ──────────────────────────────────────────────────
+ffmpeg-python>=0.2.0
+librosa>=0.10.0
+soundfile>=0.12.1
+
+# ── Web server ────────────────────────────────────────────────────────
+fastapi>=0.110.0
+uvicorn[standard]>=0.29.0
+python-multipart>=0.0.9
+
+# ── OpenAI ────────────────────────────────────────────────────────────
+openai>=1.30.0
+
+# ── Environment & utilities ───────────────────────────────────────────
+python-dotenv>=1.0.0
+tqdm>=4.66.0
+click>=8.1.7
+tabulate>=0.9.0
+
+# ── Diarization ───────────────────────────────────────────────────────
+# torch and torchaudio are in the base Docker image — do NOT add them here
+pyannote.audio==3.1.1
+huggingface_hub>=0.23.0,<0.24.0

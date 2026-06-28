@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.env
+.env.*
+env/
+venv/
+.venv/
+
+# Local artifacts
+=*
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Temp / outputs
+temp/
+outputs/
+input/
+.mp4
+.mp3
+.wav
+.flac
+
+
+venv-deepface/
+
+src/experimental/
+

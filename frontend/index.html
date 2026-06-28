@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Sinhala Meeting Analyzer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Noto+Sans+Sinhala:wght@400;500;600&display=swap" rel="stylesheet"/>
+
+  <style id="print-styles">
+    @media print {
+      body { background: white !important; color: #111 !important; font-family: 'Inter', sans-serif; }
+      .no-print { display: none !important; }
+      .print-only { display: block !important; }
+      #printArea {
+        display: block !important;
+        padding: 32px;
+        max-width: 800px;
+        margin: 0 auto;
+      }
+      .print-section { page-break-inside: avoid; margin-bottom: 24px; }
+      .print-h1 { font-size: 22px; font-weight: 800; color: #1e3a8a; margin-bottom: 4px; }
+      .print-h2 { font-size: 16px; font-weight: 700; color: #1e3a8a; margin: 16px 0 6px; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; }
+      .print-h3 { font-size: 13px; font-weight: 600; color: #334155; margin: 10px 0 4px; }
+      .print-p { font-size: 12px; color: #374151; line-height: 1.7; margin-bottom: 8px; }
+      .print-chip { display: inline-block; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 999px; padding: 2px 10px; font-size: 11px; color: #1d4ed8; margin: 2px; }
+      .print-timeline-row { display: flex; gap: 12px; font-size: 11px; padding: 6px 0; border-bottom: 1px solid #f1f5f9; }
+      .print-ts { color: #6366f1; font-weight: 600; min-width: 70px; }
+      .print-emotion { font-weight: 700; min-width: 90px; text-transform: uppercase; }
+      .print-logo { font-size: 11px; color: #94a3b8; margin-bottom: 16px; }
+      .print-meta { font-size: 11px; color: #64748b; margin-bottom: 20px; }
+      ul.print-list { padding-left: 18px; font-size: 12px; color: #374151; line-height: 1.8; }
+    }
+  </style>
+
+  <style>
+    :root {
+      --indigo: #4f6ef7;
+      --violet: #a855f7;
+      --teal: #14b8a6;
+      --dark: #080c1a;
+      --card: rgba(255,255,255,0.05);
+      --border: rgba(255,255,255,0.1);
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', 'Noto Sans Sinhala', sans-serif;
+      background: var(--dark);
+      color: #e2e8f0;
+      min-height: 100vh;
+      margin: 0;
+      overflow-x: hidden;
+    }
+    body::before {
+      content: '';
+      position: fixed; inset: 0; z-index: 0;
+      background:
+        radial-gradient(ellipse 80% 60% at 10% 20%, rgba(79,110,247,0.18) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 70% at 90% 80%, rgba(168,85,247,0.15) 0%, transparent 60%);
+      pointer-events: none;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(20px);
+      border-radius: 20px;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--indigo), var(--violet));
+      border: none; color: #fff;
+      font-family: 'Inter', sans-serif;
+      font-weight: 700; letter-spacing: 0.03em;
+      cursor: pointer; transition: opacity 0.2s, transform 0.15s;
+    }
+    .btn-primary:hover { opacity: 0.9; transform: translateY(-1px); }
+    .btn-secondary {
+      background: rgba(255,255,255,0.07);
+      border: 1px solid var(--border);
+      color: #cbd5e1; cursor: pointer;
+      transition: background 0.2s, color 0.2s;
+      border-radius: 10px; font-size: 13px; padding: 8px 16px;
+      font-family: 'Inter', sans-serif;
+    }
+    .btn-secondary:hover { background: rgba(255,255,255,0.13); color: #fff; }
+    .btn-tab {
+      background: transparent; border: 1px solid var(--border);
+      color: #94a3b8; cursor: pointer;
+      padding: 8px 20px; border-radius: 999px;
+      font-size: 13px; font-weight: 500;
+      transition: all 0.2s; white-space: nowrap;
+      font-family: 'Inter', sans-serif;
+    }
+    .btn-tab.active {
+      background: linear-gradient(135deg, var(--indigo), var(--violet));
+      border-color: transparent; color: #fff;
+    }
+    #dropArea {
+      border: 2px dashed rgba(79,110,247,0.4);
+      border-radius: 14px; padding: 40px 20px;
+      text-align: center; cursor: pointer;
+      transition: background 0.2s, border-color 0.2s;
+      background: rgba(79,110,247,0.04);
+    }
+    #dropArea:hover, #dropArea.drag-over {
+      background: rgba(79,110,247,0.1); border-color: var(--indigo);
+    }
+    #dropArea.has-file {
+      background: rgba(20,184,166,0.07); border-color: var(--teal);
+    }
+    .progress-track {
+      background: rgba(255,255,255,0.07);
+      border-radius: 999px; height: 6px; overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%; border-radius: 999px;
+      background: linear-gradient(90deg, var(--indigo), var(--violet));
+      transition: width 0.6s ease;
+    }
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid rgba(79,110,247,0.3);
+      border-top-color: var(--indigo);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #transcriptOutput {
+      background: rgba(0,0,0,0.3);
+      border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px;
+      font-size: 13px; line-height: 1.9;
+      height: 380px; overflow-y: auto;
+      font-family: 'Inter', 'Noto Sans Sinhala', sans-serif;
+      color: #cbd5e1;
+    }
+    #transcriptOutput::-webkit-scrollbar { width: 5px; }
+    #transcriptOutput::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+    .transcript-block { margin-bottom: 16px; border-left: 3px solid rgba(79,110,247,0.4); padding-left: 12px; }
+    .transcript-header { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; flex-wrap: wrap; }
+    .transcript-ts { font-size: 11px; color: var(--indigo); font-weight: 600; font-family: 'Inter', monospace; }
+    .transcript-speaker { font-size: 12px; font-weight: 700; color: #a78bfa; }
+    .transcript-text { font-size: 13px; color: #e2e8f0; line-height: 1.8; }
+    .transcript-emotion { display: inline-flex; align-items: center; gap: 5px; margin-top: 6px; background: rgba(168,85,247,0.12); border: 1px solid rgba(168,85,247,0.25); border-radius: 8px; padding: 4px 10px; font-size: 11px; color: #c4b5fd; }
+    #analysisOutput {
+      background: rgba(0,0,0,0.3);
+      border: 1px solid var(--border);
+      border-radius: 12px; padding: 20px 24px;
+      height: 380px; overflow-y: auto;
+      color: #cbd5e1;
+    }
+    #analysisOutput::-webkit-scrollbar { width: 5px; }
+    #analysisOutput::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+    .md-body h2 { font-size: 15px; font-weight: 700; color: #a78bfa; margin: 20px 0 8px; padding-bottom: 6px; border-bottom: 1px solid rgba(167,139,250,0.2); }
+    .md-body h3 { font-size: 13px; font-weight: 600; color: #818cf8; margin: 12px 0 4px; }
+    .md-body p { font-size: 13px; color: #cbd5e1; line-height: 1.8; margin-bottom: 10px; }
+    .md-body ul { padding-left: 18px; margin-bottom: 10px; }
+    .md-body li { font-size: 13px; color: #cbd5e1; line-height: 1.8; margin-bottom: 4px; }
+    .md-body strong { color: #e2e8f0; font-weight: 600; }
+    .md-body hr { border: none; border-top: 1px solid rgba(255,255,255,0.08); margin: 16px 0; }
+    .md-body .section-divider { text-align: center; font-size: 11px; font-weight: 700; color: var(--teal); text-transform: uppercase; letter-spacing: .1em; margin: 20px 0 12px; border-top: 1px solid rgba(20,184,166,0.2); padding-top: 12px; }
+    .emotion-dist-bar { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
+    .emotion-dist-name { font-size: 13px; font-weight: 500; text-transform: capitalize; min-width: 100px; color: #e2e8f0; }
+    .emotion-dist-track { flex: 1; background: rgba(255,255,255,0.07); border-radius: 999px; height: 7px; overflow: hidden; }
+    .emotion-dist-fill { height: 100%; border-radius: 999px; }
+    .emotion-dist-pct { font-size: 12px; font-weight: 700; min-width: 40px; text-align: right; }
+    .timeline-row { display: grid; grid-template-columns: 70px 110px 1fr; gap: 8px; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.04); align-items: start; }
+    .timeline-ts { font-size: 11px; color: var(--indigo); font-weight: 600; font-family: monospace; }
+    .timeline-emotion { font-size: 11px; font-weight: 700; text-transform: uppercase; }
+    .timeline-narrative { font-size: 11px; color: #94a3b8; line-height: 1.5; }
+    .emotion-chip { display: inline-flex; align-items: center; gap: 5px; background: rgba(79,110,247,0.12); border: 1px solid rgba(79,110,247,0.25); border-radius: 999px; padding: 4px 12px; font-size: 12px; font-weight: 600; color: #a5b4fc; text-transform: capitalize; margin: 3px; }
+    .badge { display: inline-flex; align-items: center; gap: 6px; background: rgba(255,255,255,0.06); border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px; font-size: 12px; color: #94a3b8; }
+    .scrollable { max-height: 280px; overflow-y: auto; }
+    .scrollable::-webkit-scrollbar { width: 4px; }
+    .scrollable::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius: 3px; }
+    .hidden { display: none !important; }
+    #printArea { display: none; }
+
+    /* ── ENV banner: shows only when opened as file:// ─────────────── */
+    #envBanner {
+      display: none;
+      background: linear-gradient(90deg, #b45309, #92400e);
+      color: #fef3c7;
+      padding: 10px 20px;
+      font-size: 13px;
+      font-family: 'Inter', sans-serif;
+      text-align: center;
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 9999;
+    }
+
+    @keyframes fadeUp { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
+    .fade-up { animation: fadeUp 0.4s ease both; }
+  </style>
+</head>
+<body class="relative">
+
+<!-- Warning banner — shown only when opened as file:// instead of via server -->
+<div id="envBanner">
+  ⚠️ You are opening this file directly from disk. Open it through the server instead:
+  <strong id="envBannerUrl"></strong>
+</div>
+
+<!-- Hidden PDF print area -->
+<div id="printArea"></div>
+
+<div class="relative z-10 min-h-screen flex flex-col items-center justify-start py-14 px-4 no-print" id="mainContainer">
+
+  <!-- HERO -->
+  <div class="text-center mb-10 max-w-xl fade-up">
+    <span class="badge mb-4">✨ Innovative AI Solutions</span>
+    <h1 class="text-5xl font-extrabold mt-4 mb-3 leading-tight" style="font-family:'Inter',sans-serif;">
+      Transforming Ideas Into
+      <span style="background:linear-gradient(135deg,#4f6ef7,#a855f7);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">
+        Intelligence
+      </span>
+    </h1>
+    <p style="color:#94a3b8;font-size:15px;">
+      AI-powered Sinhala meeting transcription, diarization, analysis &amp; emotion insights
+    </p>
+  </div>
+
+  <!-- CARD -->
+  <div class="card w-full max-w-2xl p-8 fade-up" style="animation-delay:0.1s">
+
+    <!-- Drop zone -->
+    <div id="dropArea">
+      <div id="dropIcon" style="font-size:36px;margin-bottom:10px;">🎬</div>
+      <p id="dropTitle" style="font-weight:600;color:#e2e8f0;margin:0 0 4px;">Drag &amp; Drop your MP4 here</p>
+      <p id="dropSub" style="font-size:13px;color:#64748b;margin:0;">or click to select file</p>
+      <input type="file" id="fileInput" accept="video/mp4" style="display:none"/>
+    </div>
+
+    <!-- Options -->
+    <div class="flex items-center gap-6 mt-5">
+      <label class="flex items-center gap-2 cursor-pointer select-none" style="font-size:14px;color:#94a3b8;">
+        <div class="relative">
+          <input type="checkbox" id="emotions" checked class="peer sr-only"/>
+          <div id="toggleTrack" style="width:38px;height:22px;background:#4f6ef7;border-radius:999px;border:1px solid rgba(255,255,255,0.15);transition:background 0.2s;"></div>
+          <div id="toggleKnob" style="position:absolute;top:3px;left:3px;width:16px;height:16px;background:#fff;border-radius:50%;transition:transform 0.2s;box-shadow:0 1px 3px rgba(0,0,0,0.4);transform:translateX(16px);"></div>
+        </div>
+        Enable Emotion Analysis
+      </label>
+    </div>
+
+    <!-- Upload button -->
+    <button onclick="uploadFile()" class="btn-primary w-full mt-5 py-3 rounded-xl text-sm">
+      Upload &amp; Analyze
+    </button>
+
+    <!-- Progress -->
+    <div id="progressSection" class="mt-6 hidden">
+      <div class="progress-track">
+        <div class="progress-fill" id="progressBar" style="width:0%"></div>
+      </div>
+      <div class="flex items-center gap-3 mt-3">
+        <div class="spinner" id="loader"></div>
+        <p id="status" style="font-size:13px;color:#94a3b8;"></p>
+      </div>
+    </div>
+
+    <!-- Results -->
+    <div id="results" class="mt-8 hidden fade-up">
+
+      <!-- Tabs -->
+      <div class="flex gap-2 flex-wrap mb-5">
+        <button class="btn-tab active" id="tab-transcript" onclick="showTab('transcript')">📄 Transcript</button>
+        <button class="btn-tab" id="tab-analysis" onclick="showTab('analysis')">🤖 Analysis</button>
+        <button class="btn-tab" id="tab-emotions" onclick="showTab('emotions')">🎭 Emotions</button>
+      </div>
+
+      <!-- Transcript pane -->
+      <div id="transcriptPane">
+        <div id="transcriptOutput"></div>
+      </div>
+
+      <!-- Analysis pane -->
+      <div id="analysisPane" class="hidden">
+        <div id="analysisOutput"><div class="md-body" id="analysisBody"></div></div>
+      </div>
+
+      <!-- Emotions pane -->
+      <div id="emotionsPane" class="hidden">
+        <div id="emotionHeader" class="mb-4"></div>
+        <div id="emotionBars" class="mb-4"></div>
+        <canvas id="emotionChart" style="max-height:180px;" class="mb-4"></canvas>
+        <div>
+          <p style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px;">Full Timeline</p>
+          <div id="emotionTimeline" class="scrollable"></div>
+        </div>
+      </div>
+
+      <!-- Downloads -->
+      <div class="flex gap-2 mt-6 flex-wrap">
+        <button class="btn-secondary" onclick="downloadTranscript()">⬇ Transcript (.txt)</button>
+        <button class="btn-secondary" onclick="downloadPDF()">⬇ Report (.pdf)</button>
+        <button class="btn-secondary" onclick="downloadEmotions()">⬇ Emotions (.json)</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ================================================================
+// API_BASE — resolves correctly in every environment
+//
+// file://  → "null" (broken) → use localhost:8000 instead
+// localhost / 127.0.0.1  → http://127.0.0.1:8000
+// Azure / any real host  → same origin as the page
+//   (server.py serves the frontend AND the API on the same port)
+// ================================================================
+const API_BASE = (() => {
+  const proto = window.location.protocol;
+  const host  = window.location.hostname;
+
+  if (proto === 'file:') {
+    // Opened directly from disk — show warning banner and fallback to localhost
+    const banner = document.getElementById('envBanner');
+    banner.style.display = 'block';
+    document.getElementById('envBannerUrl').textContent = ' → http://localhost:8000';
+    document.getElementById('mainContainer').style.paddingTop = '52px';
+    return 'http://localhost:8000';
+  }
+
+  
+  if (host === 'localhost' || host === '127.0.0.1') {
+    return "http://127.0.0.1:8000";
+  }
+
+
+  // Deployed (Azure Container Apps, any cloud) —
+  // server.py serves both frontend and API on the same origin
+  return window.location.origin;
+})();
+
+console.log('[Config] API_BASE =', API_BASE);
+
+let finalData = {};
+let currentFileName = "";
+let emotionChart = null;
+
+// ── Toggle ─────────────────────────────────────────────────────────
+const checkbox = document.getElementById('emotions');
+const knob = document.getElementById('toggleKnob');
+const track = document.getElementById('toggleTrack');
+checkbox.addEventListener('change', () => {
+  knob.style.transform = checkbox.checked ? 'translateX(16px)' : 'translateX(0)';
+  track.style.background = checkbox.checked ? '#4f6ef7' : 'rgba(255,255,255,0.1)';
+});
+
+// ── Drop zone ──────────────────────────────────────────────────────
+const dropArea = document.getElementById('dropArea');
+const fileInput = document.getElementById('fileInput');
+dropArea.addEventListener('click', () => fileInput.click());
+dropArea.addEventListener('dragover', e => { e.preventDefault(); dropArea.classList.add('drag-over'); });
+dropArea.addEventListener('dragleave', () => dropArea.classList.remove('drag-over'));
+dropArea.addEventListener('drop', e => {
+  e.preventDefault(); dropArea.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file && file.name.endsWith('.mp4')) applyFile(file);
+  else alert('Please drop an .mp4 file');
+});
+fileInput.addEventListener('change', () => { if (fileInput.files[0]) applyFile(fileInput.files[0]); });
+
+function applyFile(file) {
+  document.getElementById('dropIcon').textContent = '✅';
+  document.getElementById('dropTitle').textContent = file.name;
+  document.getElementById('dropSub').textContent = (file.size / 1024 / 1024).toFixed(1) + ' MB';
+  dropArea.classList.add('has-file');
+  const dt = new DataTransfer(); dt.items.add(file); fileInput.files = dt.files;
+}
+
+// ── Upload ─────────────────────────────────────────────────────────
+async function uploadFile() {
+  const file = fileInput.files[0];
+  if (!file) { alert('Please select an MP4 file first.'); return; }
+  currentFileName = file.name.replace(/\.mp4$/i, '');
+  document.getElementById('progressSection').classList.remove('hidden');
+  document.getElementById('results').classList.add('hidden');
+  document.getElementById('progressBar').style.width = '0%';
+  document.getElementById('status').textContent = 'Initializing...';
+  document.getElementById('loader').style.display = 'block';
+
+  const formData = new FormData();
+  formData.append('file', file);
+  const params = new URLSearchParams({
+    emotions: checkbox.checked,
+    transcript_only: false,
+  });
+
+  try {
+    const res = await fetch(`${API_BASE}/upload?${params}`, { method: 'POST', body: formData });
+    if (!res.ok) {
+      const err = await res.text();
+      throw new Error(`Server returned ${res.status}: ${err}`);
+    }
+    const data = await res.json();
+    if (!data.job_id) throw new Error('No job_id returned from server');
+    listenProgress(data.job_id);
+  } catch (err) {
+    document.getElementById('status').textContent = '❌ ' + err.message;
+    document.getElementById('loader').style.display = 'none';
+  }
+}
+
+// ── SSE progress listener with auto-reconnect ──────────────────────
+function listenProgress(jobId) {
+  let evt = null;
+  let done = false;
+  let lastProgress = 0;
+
+  function connect() {
+    if (done) return;
+    evt = new EventSource(`${API_BASE}/progress/${jobId}`);
+
+    evt.onmessage = e => {
+      const d = JSON.parse(e.data);
+      lastProgress = Math.max(lastProgress, d.progress || 0);
+      document.getElementById('progressBar').style.width = lastProgress + '%';
+      document.getElementById('status').textContent = d.step || '';
+
+      if (d.status === 'completed') {
+        done = true;
+        document.getElementById('loader').style.display = 'none';
+        evt.close();
+        loadResults();
+      } else if (d.status === 'error') {
+        done = true;
+        document.getElementById('loader').style.display = 'none';
+        document.getElementById('status').textContent = '❌ ' + (d.error || 'Unknown error');
+        evt.close();
+      }
+    };
+
+    // Auto-reconnect — long jobs can take 30-90 min and SSE may time out
+    evt.onerror = () => {
+      if (done) return;
+      evt.close();
+      const msg = document.getElementById('status').textContent;
+      if (!msg.includes('❌')) {
+        document.getElementById('status').textContent = msg + ' (reconnecting...)';
+      }
+      setTimeout(connect, 4000);
+    };
+  }
+
+  connect();
+}
+
+async function loadResults() {
+  const res = await fetch(`${API_BASE}/results/${encodeURIComponent(currentFileName)}`);
+  finalData = await res.json();
+  document.getElementById('results').classList.remove('hidden');
+  showTab('transcript');
+}
+
+// ── Tabs ───────────────────────────────────────────────────────────
+function showTab(type) {
+  ['transcript','analysis','emotions'].forEach(t => document.getElementById('tab-'+t).classList.remove('active'));
+  document.getElementById('tab-'+type).classList.add('active');
+  document.getElementById('transcriptPane').classList.add('hidden');
+  document.getElementById('analysisPane').classList.add('hidden');
+  document.getElementById('emotionsPane').classList.add('hidden');
+
+  if (type === 'transcript') {
+    document.getElementById('transcriptPane').classList.remove('hidden');
+    renderTranscript();
+  } else if (type === 'analysis') {
+    document.getElementById('analysisPane').classList.remove('hidden');
+    renderAnalysis();
+  } else {
+    document.getElementById('emotionsPane').classList.remove('hidden');
+    renderEmotions();
+  }
+}
+
+// ── TRANSCRIPT renderer ────────────────────────────────────────────
+function renderTranscript() {
+  const raw = finalData.transcript || 'Not available';
+  const container = document.getElementById('transcriptOutput');
+  const blocks = raw.split(/\n\n+/);
+  const COLORS = ['#818cf8','#34d399','#f97316','#ec4899','#eab308','#06b6d4'];
+  const speakerColors = {};
+  let colorIdx = 0;
+  let html = '';
+
+  for (const block of blocks) {
+    if (!block.trim()) continue;
+    const emotionOnly = block.trim().startsWith('💭');
+    if (emotionOnly) continue;
+
+    const headerMatch = block.match(/^\[(\d{2}:\d{2}:\d{2})\]\s*(Speaker\s*\S+|Speaker\s*\?)\s*:\s*([\s\S]*)/i);
+    if (headerMatch) {
+      const ts = headerMatch[1];
+      const speaker = headerMatch[2].trim();
+      const lines = headerMatch[3].split('\n');
+      const text = lines.filter(l => !l.startsWith('💭')).join(' ').trim();
+      const emotionLine = lines.find(l => l.startsWith('💭')) || '';
+
+      if (!speakerColors[speaker]) {
+        speakerColors[speaker] = COLORS[colorIdx++ % COLORS.length];
+      }
+      const color = speakerColors[speaker];
+
+      html += `<div class="transcript-block" style="border-left-color:${color}30;">
+        <div class="transcript-header">
+          <span class="transcript-ts">[${ts}]</span>
+          <span class="transcript-speaker" style="color:${color};">${speaker}</span>
+        </div>
+        <div class="transcript-text">${escHtml(text)}</div>`;
+      if (emotionLine) {
+        html += `<div class="transcript-emotion">💭 ${escHtml(emotionLine.replace('💭','').trim())}</div>`;
+      }
+      html += `</div>`;
+    } else {
+      html += `<div class="transcript-block" style="border-left-color:#4f6ef7;">
+        <div class="transcript-text">${escHtml(block.trim())}</div></div>`;
+    }
+  }
+
+  container.innerHTML = html || '<p style="color:#64748b;">No transcript available.</p>';
+}
+
+// ── ANALYSIS renderer ──────────────────────────────────────────────
+function renderAnalysis() {
+  const raw = finalData.analysis || 'Not available';
+  const body = document.getElementById('analysisBody');
+  const sec1Match = raw.match(/SECTION 1[^\n]*\n={10,}([\s\S]*?)(?=\n={10,}\nSECTION 2|$)/i);
+  const sec2Match = raw.match(/SECTION 2[^\n]*\n={10,}([\s\S]*)/i);
+  let html = '';
+
+  if (sec1Match) {
+    let eng = sec1Match[1].replace(/={10,}\n.*?ANALYSIS.*?\n={10,}/gi, '').trim();
+    html += `<div class="section-divider">🇬🇧 English Analysis</div>`;
+    html += marked.parse(eng);
+  }
+  if (sec2Match) {
+    let sin = sec2Match[1].replace(/={10,}\n.*?\n={10,}/gi, '').trim();
+    html += `<div class="section-divider" style="margin-top:24px;">🇱🇰 සිංහල විශ්ලේෂණය</div>`;
+    html += marked.parse(sin);
+  }
+  if (!html) html = marked.parse(raw);
+
+  body.innerHTML = html;
+
+  const emotionData = parseEmotionData();
+  if (emotionData && emotionData.summary) {
+    const s = emotionData.summary;
+    const dist = s.emotion_distribution || {};
+    const COLORS = ['#4f6ef7','#a855f7','#14b8a6','#f97316','#ec4899','#eab308','#06b6d4'];
+    let emotionHtml = `<div class="section-divider" style="margin-top:24px;">🎭 Emotion Analysis</div>`;
+    emotionHtml += `<p style="font-size:13px;color:#94a3b8;margin-bottom:12px;">
+      Overall dominant: <strong style="color:#a78bfa;text-transform:uppercase;">${s.overall_dominant || 'N/A'}</strong>
+      &nbsp;·&nbsp; ${s.total_readings || 0} observations &nbsp;·&nbsp; Method: ${(s.analysis_modes_used||['unknown']).join(', ')}
+    </p>`;
+    emotionHtml += `<div style="margin-bottom:14px;">`;
+    Object.entries(dist).forEach(([em, pct], i) => {
+      const c = COLORS[i % COLORS.length];
+      emotionHtml += `<span style="display:inline-flex;align-items:center;gap:4px;background:${c}20;border:1px solid ${c}40;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:600;color:${c};text-transform:capitalize;margin:3px;">${em} <span style="opacity:0.7;">${pct}%</span></span>`;
+    });
+    emotionHtml += `</div>`;
+    body.innerHTML += emotionHtml;
+  }
+}
+
+// ── EMOTIONS renderer ──────────────────────────────────────────────
+function renderEmotions() {
+  const data = parseEmotionData();
+  const COLORS = ['#4f6ef7','#a855f7','#14b8a6','#f97316','#ec4899','#eab308','#06b6d4','#84cc16'];
+
+  if (!data || !data.summary) {
+    document.getElementById('emotionHeader').innerHTML = '<p style="color:#64748b;">No emotion data available.</p>';
+    return;
+  }
+
+  const s = data.summary;
+  const dist = s.emotion_distribution || {};
+  const timeline = s.timeline || [];
+  const allEmotions = Object.keys(dist);
+
+  let headerHtml = `<div style="margin-bottom:12px;">
+    <p style="font-size:12px;color:#64748b;margin-bottom:6px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;">Detected Emotions</p>
+    <div>`;
+  allEmotions.forEach((em, i) => {
+    const c = COLORS[i % COLORS.length];
+    headerHtml += `<span class="emotion-chip" style="background:${c}18;border-color:${c}35;color:${c};">
+      <span style="width:7px;height:7px;background:${c};border-radius:50%;flex-shrink:0;"></span>${em}</span>`;
+  });
+  headerHtml += `</div></div>`;
+  headerHtml += `<p style="font-size:13px;color:#94a3b8;margin-bottom:14px;">
+    Overall dominant: <strong style="color:#a78bfa;text-transform:uppercase;">${s.overall_dominant || 'N/A'}</strong>
+    &nbsp;·&nbsp; ${s.total_readings || 0} observations
+    &nbsp;·&nbsp; Method: ${(s.analysis_modes_used||['unknown']).join(', ')}
+  </p>`;
+  document.getElementById('emotionHeader').innerHTML = headerHtml;
+
+  let barsHtml = `<p style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px;">Distribution</p>`;
+  Object.entries(dist).forEach(([em, pct], i) => {
+    const c = COLORS[i % COLORS.length];
+    barsHtml += `<div class="emotion-dist-bar">
+      <span class="emotion-dist-name">${em}</span>
+      <div class="emotion-dist-track"><div class="emotion-dist-fill" style="width:${pct}%;background:${c};"></div></div>
+      <span class="emotion-dist-pct" style="color:${c};">${pct}%</span>
+    </div>`;
+  });
+  document.getElementById('emotionBars').innerHTML = barsHtml;
+
+  if (timeline.length) {
+    const ctx = document.getElementById('emotionChart').getContext('2d');
+    if (emotionChart) emotionChart.destroy();
+    emotionChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: timeline.map(t => t.timestamp),
+        datasets: [{ label: 'Confidence %', data: timeline.map(t => t.confidence), borderColor: '#4f6ef7', backgroundColor: 'rgba(79,110,247,0.08)', fill: true, tension: 0.4, pointRadius: 3, pointBackgroundColor: '#a855f7' }]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { labels: { color: '#94a3b8', font: { size: 11 } } } },
+        scales: {
+          x: { ticks: { color: '#475569', maxTicksLimit: 8, font:{size:10} }, grid: { color: 'rgba(255,255,255,0.04)' } },
+          y: { ticks: { color: '#475569', font:{size:10} }, grid: { color: 'rgba(255,255,255,0.04)' }, min: 0, max: 100 }
+        }
+      }
+    });
+  }
+
+  let timelineHtml = '';
+  timeline.forEach((entry, i) => {
+    const em = (entry.emotion || 'neutral').toLowerCase();
+    const colorIdx = allEmotions.indexOf(em);
+    const c = COLORS[colorIdx >= 0 ? colorIdx % COLORS.length : i % COLORS.length];
+    timelineHtml += `<div class="timeline-row">
+      <span class="timeline-ts">${entry.timestamp}</span>
+      <span class="timeline-emotion" style="color:${c};">${entry.emotion || 'neutral'}</span>
+      <span class="timeline-narrative">${escHtml(entry.narrative || '')}</span>
+    </div>`;
+  });
+  document.getElementById('emotionTimeline').innerHTML = timelineHtml || '<p style="color:#64748b;font-size:13px;">No timeline data.</p>';
+}
+
+// ── PDF Download ───────────────────────────────────────────────────
+function downloadPDF() {
+  const emotionData = parseEmotionData();
+  const analysisRaw = finalData.analysis || '';
+  const transcriptRaw = finalData.transcript || '';
+  const now = new Date().toLocaleString();
+  const COLORS = ['#4f6ef7','#a855f7','#14b8a6','#f97316','#ec4899','#eab308'];
+
+  function mdToHtml(text) {
+    return text
+      .replace(/^## (.+)$/gm, '<h2>$1</h2>')
+      .replace(/^### (.+)$/gm, '<h3>$1</h3>')
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/^- (.+)$/gm, '<li>$1</li>')
+      .replace(/\n\n+/g, '</p><p>')
+      .replace(/^(?!<)(.+)$/gm, '<p>$1</p>');
+  }
+
+  let analysisHtml = '';
+  const sec1 = analysisRaw.match(/SECTION 1[^\n]*\n={10,}([\s\S]*?)(?=\n={10,}\nSECTION 2|$)/i);
+  const sec2 = analysisRaw.match(/SECTION 2[^\n]*\n={10,}([\s\S]*)/i);
+  if (sec1) analysisHtml += `<div class="section-header en">📋 English Analysis</div>` + mdToHtml(sec1[1].trim());
+  if (sec2) analysisHtml += `<div class="section-header si">🇱🇰 සිංහල විශ්ලේෂණය</div>` + mdToHtml(sec2[1].trim());
+  if (!analysisHtml) analysisHtml = mdToHtml(analysisRaw);
+
+  let emotionHtml = '';
+  if (emotionData && emotionData.summary) {
+    const s = emotionData.summary;
+    const dist = s.emotion_distribution || {};
+    const tl = s.timeline || [];
+    emotionHtml = `<div class="section-header em">🎭 Emotion Analysis</div>
+    <p><strong>Dominant:</strong> ${(s.overall_dominant||'').toUpperCase()} &nbsp;|&nbsp;
+    ${s.total_readings||0} observations &nbsp;|&nbsp; Method: ${(s.analysis_modes_used||[]).join(', ')}</p>
+    <div class="chips">`;
+    Object.entries(dist).forEach(([em, pct], i) => {
+      emotionHtml += `<span class="chip" style="background:${COLORS[i%COLORS.length]}18;border-color:${COLORS[i%COLORS.length]}40;color:${COLORS[i%COLORS.length]};">${em} ${pct}%</span>`;
+    });
+    emotionHtml += `</div>`;
+    if (tl.length) {
+      emotionHtml += `<table class="tl-table"><thead><tr><th>Time</th><th>Emotion</th><th>Observation</th></tr></thead><tbody>`;
+      tl.forEach((e, i) => {
+        const c = COLORS[i % COLORS.length];
+        emotionHtml += `<tr><td style="color:${c};font-weight:600;">${e.timestamp}</td><td style="font-weight:700;text-transform:uppercase;color:${c};">${e.emotion}</td><td>${e.narrative||''}</td></tr>`;
+      });
+      emotionHtml += `</tbody></table>`;
+    }
+  }
+
+  let transcriptHtml = '';
+  if (transcriptRaw) {
+    transcriptRaw.split(/\n\n+/).slice(0,80).forEach(block => {
+      if (!block.trim()) return;
+      const m = block.match(/^\[(\d{2}:\d{2}:\d{2})\]\s*(Speaker[^:]+):\s*([\s\S]*)/i);
+      if (m) {
+        const emotionLine = m[3].split('\n').find(l => l.includes('💭')) || '';
+        const text = m[3].split('\n').filter(l => !l.includes('💭')).join(' ').trim();
+        transcriptHtml += `<div class="tx-block"><div class="tx-header"><span class="tx-ts">[${m[1]}]</span> <span class="tx-spk">${m[2].trim()}</span></div><div class="tx-text">${text}</div>${emotionLine ? `<div class="tx-em">💭 ${emotionLine.replace('💭','').trim()}</div>` : ''}</div>`;
+      } else {
+        transcriptHtml += `<div class="tx-block"><div class="tx-text">${block.trim()}</div></div>`;
+      }
+    });
+  }
+
+  const doc = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"/><title>Meeting Report — ${currentFileName}</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+Sinhala:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>*{box-sizing:border-box;}body{font-family:'Inter','Noto Sans Sinhala',sans-serif;font-size:12px;color:#1e293b;background:white;padding:32px 40px;max-width:900px;margin:0 auto;}.logo{font-size:11px;color:#94a3b8;margin-bottom:6px;}.report-title{font-size:26px;font-weight:800;color:#1e3a8a;margin-bottom:4px;}.meta{font-size:11px;color:#64748b;margin-bottom:28px;padding-bottom:16px;border-bottom:2px solid #e2e8f0;}.section-header{font-size:15px;font-weight:700;padding:10px 16px;border-radius:8px;margin:24px 0 14px;}.section-header.en{background:#eff6ff;color:#1d4ed8;}.section-header.si{background:#f0fdf4;color:#166534;}.section-header.em{background:#faf5ff;color:#7e22ce;}.section-header.tx{background:#fff7ed;color:#c2410c;}h2{font-size:13px;font-weight:700;color:#1e3a8a;margin:18px 0 8px;padding-bottom:5px;border-bottom:1px solid #e2e8f0;}h3{font-size:12px;font-weight:600;color:#334155;margin:12px 0 4px;}p{line-height:1.7;margin:0 0 8px;color:#374151;}ul{padding-left:20px;margin:0 0 10px;}li{line-height:1.8;color:#374151;}strong{color:#0f172a;}.chips{margin:10px 0 16px;}.chip{display:inline-block;border:1px solid;border-radius:999px;padding:3px 12px;font-size:11px;font-weight:600;margin:3px;}.tl-table{width:100%;border-collapse:collapse;margin-top:12px;font-size:11px;}.tl-table th{background:#f8fafc;padding:8px 10px;text-align:left;font-weight:700;color:#64748b;border-bottom:2px solid #e2e8f0;}.tl-table td{padding:7px 10px;border-bottom:1px solid #f1f5f9;vertical-align:top;}.tx-block{margin-bottom:14px;padding-left:12px;border-left:3px solid #c7d2fe;}.tx-header{display:flex;gap:8px;align-items:baseline;margin-bottom:3px;}.tx-ts{font-size:10px;color:#4f46e5;font-weight:700;font-family:monospace;}.tx-spk{font-size:11px;font-weight:700;color:#7c3aed;}.tx-text{font-size:12px;color:#374151;line-height:1.7;}.tx-em{font-size:11px;color:#7c3aed;margin-top:4px;font-style:italic;}.page-break{page-break-before:always;}.no-print{background:#1e3a8a;color:white;padding:12px 20px;border-radius:8px;margin-bottom:20px;display:flex;justify-content:space-between;align-items:center;}@media print{.no-print{display:none;}body{padding:20px;}}
+</style></head><body>
+<div class="no-print"><span>✅ Report ready. Click <strong>Print / Save as PDF</strong>.</span><button onclick="window.print()" style="background:white;color:#1e3a8a;border:none;padding:8px 18px;border-radius:6px;font-weight:700;cursor:pointer;">🖨 Print / Save as PDF</button></div>
+<div class="logo">Sinhala Meeting Analyzer · AI-Powered</div>
+<div class="report-title">Meeting Analysis Report</div>
+<div class="meta">File: ${currentFileName} &nbsp;|&nbsp; Generated: ${now}</div>
+${analysisHtml}
+${emotionHtml ? `<div class="page-break"></div>${emotionHtml}` : ''}
+${transcriptHtml ? `<div class="page-break"></div><div class="section-header tx">📄 Transcript (excerpt)</div>${transcriptHtml}` : ''}
+</body></html>`;
+
+  const win = window.open('', '_blank', 'width=960,height=800');
+  win.document.write(doc);
+  win.document.close();
+}
+
+// ── Downloads ──────────────────────────────────────────────────────
+function downloadTranscript() {
+  const content = finalData.transcript;
+  if (!content) { alert('No transcript available'); return; }
+  triggerDownload(content, currentFileName + '_transcript.txt', 'text/plain');
+}
+function downloadEmotions() {
+  const content = finalData.emotions;
+  if (!content) { alert('No emotion data available'); return; }
+  const text = typeof content === 'string' ? content : JSON.stringify(content, null, 2);
+  triggerDownload(text, currentFileName + '_emotions.json', 'application/json');
+}
+function triggerDownload(content, filename, mime) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([content], { type: mime + ';charset=utf-8' }));
+  a.download = filename; a.click(); URL.revokeObjectURL(a.href);
+}
+
+// ── Helpers ────────────────────────────────────────────────────────
+function parseEmotionData() {
+  try {
+    if (!finalData.emotions) return null;
+    return typeof finalData.emotions === 'string' ? JSON.parse(finalData.emotions) : finalData.emotions;
+  } catch { return null; }
+}
+function escHtml(str) {
+  return (str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+</script>
+</body>
+</html>
